@@ -1,0 +1,2 @@
+create table lifecycle_assessments(id uuid primary key,product_id uuid not null,customer_id uuid not null,repair_request_id uuid null,condition_score numeric(5,2) not null,age_years numeric(5,2) not null,created_at timestamp not null);
+create table lifecycle_options(id uuid primary key,assessment_id uuid not null references lifecycle_assessments(id) on delete cascade,type varchar(30) not null,feasible boolean not null,score numeric(8,2) not null,estimated_value numeric(12,2) not null,explanation varchar(2000) not null);

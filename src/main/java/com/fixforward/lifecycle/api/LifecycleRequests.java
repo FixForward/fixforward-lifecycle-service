@@ -1,0 +1,1 @@
+package com.fixforward.lifecycle.api; import jakarta.validation.constraints.*; import java.math.*; import java.util.*; public final class LifecycleRequests{private LifecycleRequests(){} public record Create(@NotNull UUID productId,@NotNull UUID customerId,UUID repairRequestId,@DecimalMin("0") @DecimalMax("100") BigDecimal conditionScore,@DecimalMin("0") BigDecimal ageYears){}}

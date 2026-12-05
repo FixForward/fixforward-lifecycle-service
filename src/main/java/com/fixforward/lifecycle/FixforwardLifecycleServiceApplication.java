@@ -1,0 +1,1 @@
+package com.fixforward.lifecycle; import org.springframework.boot.*; import org.springframework.boot.autoconfigure.*; @SpringBootApplication public class FixforwardLifecycleServiceApplication{public static void main(String[] a){SpringApplication.run(FixforwardLifecycleServiceApplication.class,a);}}

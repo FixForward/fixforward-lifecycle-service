@@ -1,0 +1,1 @@
+package com.fixforward.lifecycle.repo; import com.fixforward.lifecycle.domain.*; import org.springframework.data.jpa.repository.*; import java.util.*; public interface LifecycleAssessmentRepository extends JpaRepository<LifecycleAssessment,UUID>{List<LifecycleAssessment> findByCustomerId(UUID id);}

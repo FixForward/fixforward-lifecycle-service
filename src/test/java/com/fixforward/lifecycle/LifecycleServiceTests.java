@@ -69,6 +69,8 @@ class LifecycleServiceTests {
         assertThat(response.options()).hasSize(10);
         assertThat(response.options()).filteredOn(o ->
                 o.type() != OptionType.CONTINUE_USING && o.type() != OptionType.DONATE
+                        && o.type() != OptionType.SELL && o.type() != OptionType.EXCHANGE
+                        && o.type() != OptionType.RESALE
                         && o.calculationStatus() == CalculationStatus.INSUFFICIENT_DATA)
                 .allSatisfy(o -> {
                     assertThat(o.feasible()).isFalse();
@@ -80,6 +82,10 @@ class LifecycleServiceTests {
                 .isEqualTo(CalculationStatus.INSUFFICIENT_DATA);
         assertThat(option(response, OptionType.DONATE).calculationStatus())
                 .isEqualTo(CalculationStatus.INSUFFICIENT_DATA);
+        for (OptionType type : new OptionType[]{OptionType.SELL, OptionType.EXCHANGE, OptionType.RESALE}) {
+            assertThat(option(response, type).calculationStatus())
+                    .isEqualTo(CalculationStatus.BLOCKED_FOR_SAFETY);
+        }
     }
 
     @Test

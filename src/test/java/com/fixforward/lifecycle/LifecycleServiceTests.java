@@ -52,8 +52,8 @@ class LifecycleServiceTests {
         assertThat(option(response, OptionType.RECYCLE).estimatedValue()).isEqualByComparingTo("100.00");
         assertThat(option(response, OptionType.PARTS_RECOVERY).estimatedValue()).isEqualByComparingTo("900.00");
 
-        assertThat(option(response, OptionType.RESALE).rank()).isEqualTo(1);
-        assertThat(option(response, OptionType.REPAIR).rank()).isEqualTo(2);
+        assertThat(option(response, OptionType.REPAIR).rank()).isEqualTo(1);
+        assertThat(option(response, OptionType.RESALE).rank()).isEqualTo(2);
         assertThat(option(response, OptionType.REFURBISH).rank()).isEqualTo(3);
         assertThat(option(response, OptionType.REPLACE).rank()).isEqualTo(8);
         assertThat(option(response, OptionType.CONTINUE_USING).calculationStatus())

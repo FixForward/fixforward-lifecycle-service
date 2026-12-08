@@ -89,14 +89,14 @@ public class LifecycleCalculationEngine {
                 inputs == null ? null : inputs.sellFees(),
                 (offer, fees) -> offer.subtract(fees),
                 "Net proceeds = evidenced sale offer − evidenced selling fees.",
-                !safetyCleared);
+                safetyIssue, !safetyCleared && !safetyIssue, null);
 
         addFinancial(results, OptionType.EXCHANGE,
                 inputs == null ? null : inputs.tradeInCredit(),
                 null,
                 (credit, ignored) -> credit,
                 "Net trade-in benefit = evidenced trade-in credit. Replacement price is separately required to assess the replacement baseline.",
-                !safetyCleared,
+                safetyIssue, !safetyCleared && !safetyIssue,
                 inputs == null ? null : inputs.replacementPrice());
 
         addFinancial(results, OptionType.REFURBISH,
@@ -111,7 +111,7 @@ public class LifecycleCalculationEngine {
                 null,
                 (resale, ignored) -> resale,
                 "Evidenced expected resale proceeds after any separately completed preparation; no preparation cost is inferred.",
-                !safetyCleared);
+                safetyIssue, !safetyCleared && !safetyIssue, null);
 
         addFinancial(results, OptionType.RECYCLE,
                 inputs == null ? null : inputs.recyclingProceeds(),
@@ -143,7 +143,8 @@ public class LifecycleCalculationEngine {
                               LifecycleRequests.MoneyEvidence primary,
                               LifecycleRequests.MoneyEvidence secondary,
                               NetValue calculation, String formula, boolean blockedForSafety) {
-        addFinancial(results, type, primary, secondary, calculation, formula, blockedForSafety, null);
+        addFinancial(results, type, primary, secondary, calculation, formula,
+                blockedForSafety, false, null);
     }
 
     private void addFinancial(Map<OptionType, Result> results, OptionType type,
@@ -151,9 +152,24 @@ public class LifecycleCalculationEngine {
                               LifecycleRequests.MoneyEvidence secondary,
                               NetValue calculation, String formula, boolean blockedForSafety,
                               LifecycleRequests.MoneyEvidence additionalRequired) {
+        addFinancial(results, type, primary, secondary, calculation, formula,
+                blockedForSafety, false, additionalRequired);
+    }
+
+    private void addFinancial(Map<OptionType, Result> results, OptionType type,
+                              LifecycleRequests.MoneyEvidence primary,
+                              LifecycleRequests.MoneyEvidence secondary,
+                              NetValue calculation, String formula, boolean blockedForSafety,
+                              boolean safetyUnverified,
+                              LifecycleRequests.MoneyEvidence additionalRequired) {
         if (blockedForSafety) {
             results.put(type, new Result(type, false, CalculationStatus.BLOCKED_FOR_SAFETY,
-                    null, null, null, "Not recommended until the supplied critical safety issue is resolved. " + formula));
+                    null, null, null, "Not recommended: the supplied inspection flags a critical safety issue. " + formula));
+            return;
+        }
+        if (safetyUnverified) {
+            results.put(type, new Result(type, false, CalculationStatus.INSUFFICIENT_DATA,
+                    null, null, null, "Not evaluated: sourced inspection safety clearance is required before transfer or resale. " + formula));
             return;
         }
         if (primary == null || (secondary == null && requiresSecondary(type))

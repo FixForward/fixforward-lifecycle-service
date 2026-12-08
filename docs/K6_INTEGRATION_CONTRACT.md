@@ -74,10 +74,55 @@ Still required in a deployed integration environment:
 
 Quotation and AI integration tests remain pending with those integrations.
 
+## 7. Deterministic lifecycle calculation rules
+
+The K6 development plan names the lifecycle alternatives and requires deterministic calculations/ranking, but it does not prescribe numerical thresholds, weighting coefficients or valuation formulas. The current engine therefore uses explicit, auditable arithmetic over sourced inputs rather than inventing market prices or silently applying arbitrary age/condition thresholds.
+
+### Required financial evidence
+
+Each monetary input contains:
+- amount (non-negative decimal)
+- ISO-4217 currency
+- source description
+- optional source/reference identifier
+- observation timestamp
+
+All supplied monetary evidence in one assessment must use the same currency. Values are retained in the assessment evidence snapshot. Missing evidence produces `INSUFFICIENT_DATA`; it is never replaced with zero or a guessed price.
+
+### Current deterministic calculations
+
+| Option | Calculation / evidence rule |
+|---|---|
+| Repair | Replacement price − repair estimate |
+| Replace | Baseline; requires a sourced replacement price; net advantage is zero |
+| Sell | Sale offer − selling fees |
+| Exchange | Sourced trade-in credit; requires a replacement price for the baseline |
+| Refurbish | Expected resale value − refurbishment cost |
+| Resale | Sourced expected resale proceeds; no preparation cost is inferred |
+| Recycle | Recycler proceeds/credit − collection or processing cost |
+| Parts recovery | Recoverable-parts value − recovery/processing cost |
+| Continue using | Non-financial; only feasible when inspection explicitly confirms safe use and no critical safety issue |
+| Donate | Non-financial; only feasible when a receiving organisation has accepted the product and no critical safety issue is present |
+
+Financial alternatives are ranked by net value descending, with option name as a deterministic tie-break. A relative score from 0–100 is calculated against the best positive net value in the same assessment. If there is no positive net value, scores are zero. Non-financial and unevaluable options do not receive a financial rank or score. Safety-blocked options are explicitly marked `BLOCKED_FOR_SAFETY`.
+
+### Interpretation and domain approval
+
+- The engine's `estimatedValue` response field currently represents the option's calculated net financial outcome/advantage, not an independent market valuation.
+- Condition score and product age are retained as assessment context. The project brief does not define defensible thresholds or weighting for those fields, so they are not used to invent a feasibility cutoff or distort financial ranking.
+- A quotation, trade-in offer, market valuation, recycler offer or inspection fact must come from its named source. Client-supplied values are not automatically verified merely because the API accepts them.
+- These formulas are deterministic and auditable, but business-owner approval is still required for the comparative treatment of options with different outcomes (retaining/repairing a product versus selling/recycling it), and for any future condition/age weighting.
+
+### Remaining K6 business integration
+
+The Quotation Service API currently exposes quotation retrieval without a customer ownership authorization boundary. Lifecycle must not consume those records as trusted customer-authorized evidence until that boundary is secured. The engine therefore accepts provenance-tagged evidence and does not make an unauthenticated Quotation call. A secure Quotation integration is still a separate K6 completion item.
+
+AI explanations are also still separate: AI may explain these deterministic results, but must never modify the values, feasibility states or ranks.
+
 ## Current implementation boundary
 
 The current K6 branch now contains customer JWT authentication, customer-scoped assessment retrieval and the Product passport HTTP integration. Product's matching RS256 verifier is proposed separately in PR #4. Both repositories' automated CI suites have passed at the time this document was updated, including Product Newman tests.
 
 A deployed Identity → Product → Lifecycle end-to-end run has not yet been performed. Runtime JWKS URL, issuer, audience and service URL must be confirmed in the target environment.
 
-The Lifecycle engine still performs deterministic condition/age screening, not a financial decision. Real monetary calculations, authenticated Quotation integration and lifecycle AI explanations remain incomplete and must not be represented as complete.
+The Lifecycle branch now contains an evidence-based deterministic calculation engine for the eight monetary options, explicit non-financial safety gates, missing-data states, auditable input snapshots and deterministic ranking. Secure Quotation integration, lifecycle AI explanations, approved domain thresholds/weights, and deployed end-to-end verification remain incomplete and must not be represented as complete.

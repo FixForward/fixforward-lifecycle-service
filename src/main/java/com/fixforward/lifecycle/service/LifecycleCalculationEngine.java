@@ -44,6 +44,7 @@ public class LifecycleCalculationEngine {
         boolean safetyIssue = inputs != null && Boolean.TRUE.equals(inputs.criticalSafetyIssue());
         boolean inspectionVerified = inputs != null
                 && inputs.inspectionSource() != null && !inputs.inspectionSource().isBlank()
+                && inputs.inspectionReference() != null && !inputs.inspectionReference().isBlank()
                 && inputs.inspectionObservedAt() != null;
         boolean safetyCleared = inspectionVerified
                 && Boolean.FALSE.equals(inputs.criticalSafetyIssue());
@@ -51,6 +52,7 @@ public class LifecycleCalculationEngine {
         boolean donationEvidenceVerified = inputs != null
                 && Boolean.TRUE.equals(inputs.donationAccepted())
                 && inputs.donationAcceptanceSource() != null && !inputs.donationAcceptanceSource().isBlank()
+                && inputs.donationAcceptanceReference() != null && !inputs.donationAcceptanceReference().isBlank()
                 && inputs.donationAcceptanceObservedAt() != null;
 
         addNonFinancial(results, OptionType.CONTINUE_USING,

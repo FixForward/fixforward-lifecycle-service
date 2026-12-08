@@ -110,6 +110,7 @@ Financial alternatives are ranked by net value descending, with option name as a
 
 - The engine's `estimatedValue` response field currently represents the option's calculated net financial outcome/advantage, not an independent market valuation.
 - Condition score and product age are retained as assessment context. The project brief does not define defensible thresholds or weighting for those fields, so they are not used to invent a feasibility cutoff or distort financial ranking.
+- In this implementation, `feasible=true` means the option has the minimum supplied evidence and is not blocked by the supplied safety flag. It does not certify physical repairability, legal transferability, recycler acceptance or operational availability beyond the evidence supplied. Those require verified inspection/provider/market evidence from their owning services.
 - A quotation, trade-in offer, market valuation, recycler offer or inspection fact must come from its named source. Client-supplied values are not automatically verified merely because the API accepts them.
 - These formulas are deterministic and auditable, but business-owner approval is still required for the comparative treatment of options with different outcomes (retaining/repairing a product versus selling/recycling it), and for any future condition/age weighting.
 

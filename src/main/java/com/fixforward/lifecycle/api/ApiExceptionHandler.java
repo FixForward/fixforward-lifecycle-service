@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -26,6 +27,12 @@ public class ApiExceptionHandler {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "Product passport not found"));
         }
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", "Product Service is unavailable"));
+    }
+
+    @ExceptionHandler(ResourceAccessException.class)
+    ResponseEntity<Map<String, String>> productTransportFailure(ResourceAccessException ex) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("error", "Product Service is unavailable"));
     }

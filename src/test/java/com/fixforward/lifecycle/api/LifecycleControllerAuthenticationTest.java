@@ -25,8 +25,13 @@ class LifecycleControllerAuthenticationTest {
         UUID authenticatedCustomerId = UUID.randomUUID();
         String bearer = "original.signed.customer.token";
 
+        LifecycleRequests.Inputs calculationInputs = new LifecycleRequests.Inputs(
+                true, false, false, null,
+                new LifecycleRequests.MoneyEvidence(new BigDecimal("12000"), "INR",
+                        "replacement supplier quote", "quote-123", Instant.now()),
+                null, null, null, null, null, null, null, null, null);
         LifecycleRequests.Create request = new LifecycleRequests.Create(
-                productId, null, null, new BigDecimal("82"), new BigDecimal("3"));
+                productId, null, null, new BigDecimal("82"), new BigDecimal("3"), calculationInputs);
 
         Instant now = Instant.now();
         Jwt jwt = Jwt.withTokenValue(bearer)
@@ -47,6 +52,7 @@ class LifecycleControllerAuthenticationTest {
         assertThat(captor.getValue().customerId()).isEqualTo(authenticatedCustomerId);
         assertThat(captor.getValue().customerId()).isNotNull();
         assertThat(captor.getValue().productId()).isEqualTo(productId);
+        assertThat(captor.getValue().inputs()).isEqualTo(calculationInputs);
     }
 
     @Test

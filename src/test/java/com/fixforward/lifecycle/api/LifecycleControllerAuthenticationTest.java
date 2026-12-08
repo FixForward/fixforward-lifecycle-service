@@ -30,7 +30,7 @@ class LifecycleControllerAuthenticationTest {
                 null, null, null,
                 new LifecycleRequests.MoneyEvidence(new BigDecimal("12000"), "INR",
                         "replacement supplier quote", "quote-123", Instant.now()),
-                null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
         LifecycleRequests.Create request = new LifecycleRequests.Create(
                 productId, null, null, new BigDecimal("82"), new BigDecimal("3"), calculationInputs);
 

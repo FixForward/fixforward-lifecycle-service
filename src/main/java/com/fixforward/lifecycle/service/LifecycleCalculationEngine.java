@@ -42,24 +42,32 @@ public class LifecycleCalculationEngine {
 
         Map<OptionType, Result> results = new EnumMap<>(OptionType.class);
         boolean safetyIssue = inputs != null && Boolean.TRUE.equals(inputs.criticalSafetyIssue());
-        boolean safetyCleared = inputs != null && Boolean.FALSE.equals(inputs.criticalSafetyIssue());
-        boolean safeToContinue = inputs != null && Boolean.TRUE.equals(inputs.safeToContinue());
+        boolean inspectionVerified = inputs != null
+                && inputs.inspectionSource() != null && !inputs.inspectionSource().isBlank()
+                && inputs.inspectionObservedAt() != null;
+        boolean safetyCleared = inspectionVerified
+                && Boolean.FALSE.equals(inputs.criticalSafetyIssue());
+        boolean safeToContinue = inspectionVerified && Boolean.TRUE.equals(inputs.safeToContinue());
+        boolean donationEvidenceVerified = inputs != null
+                && Boolean.TRUE.equals(inputs.donationAccepted())
+                && inputs.donationAcceptanceSource() != null && !inputs.donationAcceptanceSource().isBlank()
+                && inputs.donationAcceptanceObservedAt() != null;
 
         addNonFinancial(results, OptionType.CONTINUE_USING,
                 safeToContinue && safetyCleared,
                 safetyIssue
                         ? "Not recommended: the supplied inspection flags a critical safety issue."
                         : safeToContinue && safetyCleared
-                            ? "Non-financial option: inspection evidence confirms continued use is safe and no critical safety issue is present. No monetary saving is assumed."
-                            : "Not evaluated: explicit inspection confirmation of safe use and no critical safety issue was not supplied.");
+                            ? "Non-financial option: sourced inspection evidence confirms continued use is safe and no critical safety issue is present. No monetary saving is assumed."
+                            : "Not evaluated: sourced inspection confirmation of safe use and no critical safety issue was not supplied.");
 
         addNonFinancial(results, OptionType.DONATE,
-                inputs != null && Boolean.TRUE.equals(inputs.donationAccepted()) && safetyCleared,
+                donationEvidenceVerified && safetyCleared,
                 safetyIssue
                         ? "Not recommended: a product with an unresolved critical safety issue must not be donated."
-                        : inputs != null && Boolean.TRUE.equals(inputs.donationAccepted()) && safetyCleared
-                            ? "Non-financial option: a receiving organisation has accepted the product and inspection reports no critical safety issue. No monetary value is assumed."
-                            : "Not evaluated: confirmed acceptance by a receiving organisation and explicit clearance of critical safety issues were not supplied.");
+                        : donationEvidenceVerified && safetyCleared
+                            ? "Non-financial option: a sourced receiving-organisation acceptance and inspection clearance are recorded. No monetary value is assumed."
+                            : "Not evaluated: sourced receiving-organisation acceptance and explicit inspection clearance were not supplied.");
 
         addFinancial(results, OptionType.REPAIR,
                 inputs == null ? null : inputs.repairEstimate(),

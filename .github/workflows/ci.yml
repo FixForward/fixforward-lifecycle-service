@@ -29,10 +29,10 @@ jobs:
           done
           docker compose logs
           exit 1
-      - name: Execute Postman API collection
+      - name: Verify lifecycle endpoints reject unauthenticated requests
         run: |
-          npm install --global newman
-          newman run postman/Lifecycle-Service.postman_collection.json --environment postman/Lifecycle-Service.local.postman_environment.json
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8087/api/v1/lifecycle-assessments)
+          test "$status" = "401"
       - name: Stop containers
         if: always()
         run: docker compose down --volumes

@@ -26,7 +26,8 @@ class LifecycleControllerAuthenticationTest {
         String bearer = "original.signed.customer.token";
 
         LifecycleRequests.Inputs calculationInputs = new LifecycleRequests.Inputs(
-                true, false, false, null,
+                true, false, false, "qualified inspection provider", "inspection-123", Instant.now(),
+                null, null, null,
                 new LifecycleRequests.MoneyEvidence(new BigDecimal("12000"), "INR",
                         "replacement supplier quote", "quote-123", Instant.now()),
                 null, null, null, null, null, null, null, null, null);

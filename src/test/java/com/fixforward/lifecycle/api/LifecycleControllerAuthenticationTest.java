@@ -1,0 +1,74 @@
+package com.fixforward.lifecycle.api;
+
+import com.fixforward.lifecycle.service.LifecycleService;
+import com.fixforward.lifecycle.service.ProductPassportClient;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class LifecycleControllerAuthenticationTest {
+
+    @Test
+    void derivesAssessmentOwnerFromVerifiedTokenAndChecksProductPassport() {
+        LifecycleService service = mock(LifecycleService.class);
+        ProductPassportClient productClient = mock(ProductPassportClient.class);
+        LifecycleController controller = new LifecycleController(service, productClient);
+
+        UUID productId = UUID.randomUUID();
+        UUID bodyCustomerId = UUID.randomUUID();
+        UUID authenticatedCustomerId = UUID.randomUUID();
+        String bearer = "original.signed.customer.token";
+
+        LifecycleRequests.Create request = new LifecycleRequests.Create(
+                productId, bodyCustomerId, null, new BigDecimal("82"), new BigDecimal("3"));
+
+        Instant now = Instant.now();
+        Jwt jwt = Jwt.withTokenValue(bearer)
+                .header("alg", "RS256")
+                .subject("customer@example.invalid")
+                .claim("userId", authenticatedCustomerId.toString())
+                .claim("roles", java.util.List.of("ROLE_CUSTOMER"))
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(600))
+                .build();
+
+        var response = controller.create(request, jwt);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(201);
+        verify(productClient).verifyOwnership(productId, bearer);
+        var captor = org.mockito.ArgumentCaptor.forClass(LifecycleRequests.Create.class);
+        verify(service).create(captor.capture());
+        assertThat(captor.getValue().customerId()).isEqualTo(authenticatedCustomerId);
+        assertThat(captor.getValue().customerId()).isNotEqualTo(bodyCustomerId);
+        assertThat(captor.getValue().productId()).isEqualTo(productId);
+    }
+
+    @Test
+    void refusesTokenWithoutCustomerIdentityBeforeCallingProductService() {
+        LifecycleService service = mock(LifecycleService.class);
+        ProductPassportClient productClient = mock(ProductPassportClient.class);
+        LifecycleController controller = new LifecycleController(service, productClient);
+
+        Instant now = Instant.now();
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(600))
+                .build();
+
+        LifecycleRequests.Create request = new LifecycleRequests.Create(
+                UUID.randomUUID(), UUID.randomUUID(), null,
+                new BigDecimal("80"), new BigDecimal("2"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.create(request, jwt))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(productClient, service);
+    }
+}

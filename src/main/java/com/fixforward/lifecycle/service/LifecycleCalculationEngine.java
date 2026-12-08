@@ -147,7 +147,7 @@ public class LifecycleCalculationEngine {
             return;
         }
         if (primary == null || (secondary == null && requiresSecondary(type))
-                || (additionalRequired != null && !hasReplacementBaseline(type, additionalRequired))) {
+                || (type == OptionType.EXCHANGE && additionalRequired == null)) {
             results.put(type, new Result(type, false, CalculationStatus.INSUFFICIENT_DATA,
                     null, null, null, "Insufficient sourced financial data. " + formula));
             return;
@@ -165,10 +165,6 @@ public class LifecycleCalculationEngine {
         return type == OptionType.REPAIR || type == OptionType.SELL
                 || type == OptionType.REFURBISH || type == OptionType.RECYCLE
                 || type == OptionType.PARTS_RECOVERY;
-    }
-
-    private boolean hasReplacementBaseline(OptionType type, LifecycleRequests.MoneyEvidence evidence) {
-        return type != OptionType.EXCHANGE || evidence != null;
     }
 
     private String evidence(LifecycleRequests.MoneyEvidence value) {

@@ -101,8 +101,8 @@ All supplied monetary evidence in one assessment must use the same currency. Val
 | Resale | Sourced expected resale proceeds; no preparation cost is inferred |
 | Recycle | Recycler proceeds/credit − collection or processing cost |
 | Parts recovery | Recoverable-parts value − recovery/processing cost |
-| Continue using | Non-financial; only feasible when inspection explicitly confirms safe use and no critical safety issue |
-| Donate | Non-financial; only feasible when a receiving organisation has accepted the product and no critical safety issue is present |
+| Continue using | Non-financial; requires inspection source, reference and observation timestamp confirming safe use and no critical safety issue |
+| Donate | Non-financial; requires receiving-organisation acceptance source/reference/timestamp and inspection evidence clearing critical safety issues |
 
 Financial alternatives are ranked by net value descending, with option name as a deterministic tie-break. A relative score from 0–100 is calculated against the best positive net value in the same assessment. If there is no positive net value, scores are zero. Non-financial and unevaluable options do not receive a financial rank or score. Safety-blocked options are explicitly marked `BLOCKED_FOR_SAFETY`.
 

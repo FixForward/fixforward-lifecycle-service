@@ -13,13 +13,13 @@ The Lifecycle implementation now authenticates the JWT signature through Identit
 
 ### Signing-algorithm alignment
 
-Identity's normal customer-token path issues RS256 JWTs. Product Service's main branch previously used a symmetric HS256 decoder. The K6 Product Service companion PR changes the default production decoder to RS256 through Identity JWKS and validates issuer/audience. Its HS256 compatibility decoder is disabled by default and is enabled only for the existing synthetic HS256 Postman tests in CI.
+Identity's normal customer-token path issues RS256 JWTs. Product Service's RS256/JWKS decoder has been merged to main in [Product Service PR #4](https://github.com/FixForward/fixforward-product-service/pull/4). Its HS256 compatibility decoder is disabled by default and enabled only for synthetic HS256 Postman tests in CI.
 
 - Identity JWKS endpoint: `/oauth2/jwks`
 - Default expected issuer: `http://localhost:8080`
 - Default expected audience: `fixforward-api`
 
-The Product Service migration is proposed in [Product Service PR #4](https://github.com/FixForward/fixforward-product-service/pull/4). Do not enable the legacy HS256 option in production. Local CI compatibility is not evidence that a deployed environment has been configured correctly.
+Product Service's RS256/JWKS migration is merged. Do not enable the legacy HS256 option in production. Local CI compatibility is not evidence that a deployed environment has been configured correctly.
 
 ## 2. Product ownership
 
@@ -51,9 +51,9 @@ The integration must select only quotations for the authenticated customer and r
 
 ## 5. AI explanation integration
 
-AI Service exposes `POST /api/v1/quotation-analyses` protected by the prototype `X-Service-Token` filter. That token is explicitly documented in the AI source as development-only, not production OAuth2. No lifecycle explanation endpoint currently exists.
+AI Service lifecycle explanation endpoint is implemented in [AI Service PR #16](https://github.com/FixForward/fixforward-ai-service/pull/16). Lifecycle now calls it through a customer-scoped `GET /api/v1/lifecycle-assessments/{id}/explanation` endpoint. The AI endpoint uses the prototype `X-Service-Token` filter only; production OAuth2 service authentication remains pending.
 
-Add a dedicated lifecycle explanation request/response contract that accepts only deterministic calculation results and their evidence references. AI output is advisory text only; it must not change feasibility, financial values or deterministic ranking. The call must use production service authentication, strict timeouts and bounded retries. AI failure must leave the deterministic assessment available with an explicit explanation-unavailable status.
+Implemented in the current K6 branch: Lifecycle sends its persisted deterministic option snapshot to the dedicated AI explanation API. The response contains narrative only; the AI validator requires one explanation per option and rejects numeric/currency claims. The Lifecycle client uses the prototype shared token, maps upstream failures to safe 502/503 responses and does not alter the persisted assessment. Production OAuth2, strict retry policy and live AI/Groq verification remain pending.
 
 ## 6. Required integration tests
 
@@ -63,6 +63,8 @@ Completed in the current K6 PRs:
 - Product passport call forwards the original bearer token.
 - Product 403 and service-unavailable responses fail closed.
 - Product JWT decoder validates RS256 through a JWKS endpoint, rejects wrong audience, and rejects HS256 by default.
+- Lifecycle AI explanation client posts deterministic assessment snapshots with the configured internal token; mocked HTTP contract tests pass.
+- AI Service lifecycle explanation API CI passed; Product listing API CI passed.
 - Product's explicit CI-only legacy HS256 option is covered by a test.
 - Product's existing Newman collection passes in CI.
 
@@ -72,7 +74,7 @@ Still required in a deployed integration environment:
 - Invalid, expired, wrong-issuer and wrong-audience tokens are rejected by the deployed services.
 - Product 401/403/404 and timeout fail closed in the running Lifecycle-to-Product flow.
 
-Quotation and AI integration tests remain pending with those integrations.
+Secure Quotation integration and deployed Product/AI live calls remain pending. AI explanation mock contract tests are complete; live Groq and shared-environment calls are not yet verified.
 
 ## 7. Deterministic lifecycle calculation rules
 

@@ -84,6 +84,12 @@ public class LifecycleService {
                 .orElseThrow(() -> new NoSuchElementException("Assessment not found")));
     }
 
+    @Transactional(readOnly = true)
+    public LifecycleResponses getForCustomer(UUID id, UUID customerId) {
+        return LifecycleResponses.of(repository.findByIdAndCustomerId(id, customerId)
+                .orElseThrow(() -> new NoSuchElementException("Assessment not found")));
+    }
+
     private void add(LifecycleAssessment assessment, OptionType type,
                      boolean feasible, BigDecimal rawScore, String explanation) {
         BigDecimal score = rawScore.max(BigDecimal.ZERO)

@@ -103,7 +103,7 @@ class LifecycleServiceTests {
                 true, false, false,
                 money("2500"), new LifecycleRequests.MoneyEvidence(
                     new BigDecimal("10000"), "USD", "supplier quote", "replacement-1", Instant.now()),
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
         assertThatThrownBy(() -> service.create(request("70", "3", mixed)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("same currency");

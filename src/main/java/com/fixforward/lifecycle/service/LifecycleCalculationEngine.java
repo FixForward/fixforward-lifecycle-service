@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -97,7 +96,7 @@ public class LifecycleCalculationEngine {
                 null,
                 (credit, ignored) -> credit,
                 "Net trade-in benefit = evidenced trade-in credit. Replacement price is separately required to assess the replacement baseline.",
-                safetyIssue,
+                !safetyCleared,
                 inputs == null ? null : inputs.replacementPrice());
 
         addFinancial(results, OptionType.REFURBISH,
@@ -112,7 +111,7 @@ public class LifecycleCalculationEngine {
                 null,
                 (resale, ignored) -> resale,
                 "Evidenced expected resale proceeds after any separately completed preparation; no preparation cost is inferred.",
-                safetyIssue);
+                !safetyCleared);
 
         addFinancial(results, OptionType.RECYCLE,
                 inputs == null ? null : inputs.recyclingProceeds(),

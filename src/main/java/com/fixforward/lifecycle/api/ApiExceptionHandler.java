@@ -17,6 +17,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<Map<String, String>> invalidRequest(IllegalArgumentException ex) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("error", "Invalid lifecycle assessment request"));
+    }
+
     @ExceptionHandler(ProductPassportClient.ProductPassportException.class)
     ResponseEntity<Map<String, String>> productFailure(ProductPassportClient.ProductPassportException ex) {
         if (ex.getStatus() == 401 || ex.getStatus() == 403) {
@@ -38,7 +44,9 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Map<String, String>> badRequest(Exception ex) {
-        return ResponseEntity.badRequest().body(Map.of("error", "Invalid lifecycle assessment request"));
+    ResponseEntity<Map<String, String>> internalFailure(Exception ex) {
+        // Do not misreport persistence/programming failures as client errors or leak internals.
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("error", "An internal lifecycle service error occurred"));
     }
 }

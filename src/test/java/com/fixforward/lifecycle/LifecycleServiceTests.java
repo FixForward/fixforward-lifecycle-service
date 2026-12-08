@@ -67,7 +67,9 @@ class LifecycleServiceTests {
         LifecycleResponses response = service.create(request("34.99", "1", null));
 
         assertThat(response.options()).hasSize(10);
-        assertThat(response.options()).filteredOn(o -> o.calculationStatus() == CalculationStatus.INSUFFICIENT_DATA)
+        assertThat(response.options()).filteredOn(o ->
+                o.type() != OptionType.CONTINUE_USING && o.type() != OptionType.DONATE
+                        && o.calculationStatus() == CalculationStatus.INSUFFICIENT_DATA)
                 .allSatisfy(o -> {
                     assertThat(o.feasible()).isFalse();
                     assertThat(o.estimatedValue()).isNull();
@@ -75,6 +77,8 @@ class LifecycleServiceTests {
                     assertThat(o.explanation()).contains("Insufficient sourced financial data");
                 });
         assertThat(option(response, OptionType.CONTINUE_USING).calculationStatus())
+                .isEqualTo(CalculationStatus.INSUFFICIENT_DATA);
+        assertThat(option(response, OptionType.DONATE).calculationStatus())
                 .isEqualTo(CalculationStatus.INSUFFICIENT_DATA);
     }
 

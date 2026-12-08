@@ -40,7 +40,7 @@ public class LifecycleController {
         productPassportClient.verifyOwnership(request.productId(), jwt.getTokenValue());
         LifecycleRequests.Create trustedRequest = new LifecycleRequests.Create(
                 request.productId(), authenticatedCustomerId, request.repairRequestId(),
-                request.conditionScore(), request.ageYears());
+                request.conditionScore(), request.ageYears(), request.inputs());
         return ResponseEntity.status(201).body(service.create(trustedRequest));
     }
 

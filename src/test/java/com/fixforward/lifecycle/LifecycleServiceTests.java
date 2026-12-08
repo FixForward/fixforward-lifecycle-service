@@ -68,6 +68,19 @@ class LifecycleServiceTests {
     }
 
     @Test
+    void retrievesAssessmentOnlyForItsOwningCustomer() {
+        UUID assessmentId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        when(repository.findByIdAndCustomerId(assessmentId, customerId))
+                .thenReturn(java.util.Optional.empty());
+
+        assertThatThrownBy(() -> service.getForCustomer(assessmentId, customerId))
+                .isInstanceOf(NoSuchElementException.class)
+                .hasMessage("Assessment not found");
+        verify(repository).findByIdAndCustomerId(assessmentId, customerId);
+    }
+
+    @Test
     void returnsNotFoundForUnknownAssessment() {
         UUID id = UUID.randomUUID();
         when(repository.findById(id)).thenReturn(java.util.Optional.empty());

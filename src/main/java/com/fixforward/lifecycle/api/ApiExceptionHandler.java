@@ -38,7 +38,7 @@ public class ApiExceptionHandler {
                 .body(Map.of("error", "Product Service is unavailable"));
     }
 
-    @ExceptionHandler(ProductPassportClient.ProductPassportException.class)
+    @ExceptionHandler(LifecycleExplanationClient.LifecycleExplanationException.class)
     ResponseEntity<Map<String, String>> lifecycleAiFailure(LifecycleExplanationClient.LifecycleExplanationException ex) {
         HttpStatus status = ex.getStatus() == 503 ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
         return ResponseEntity.status(status)

@@ -22,7 +22,6 @@ class LifecycleControllerAuthenticationTest {
         LifecycleController controller = new LifecycleController(service, productClient);
 
         UUID productId = UUID.randomUUID();
-        UUID bodyCustomerId = UUID.randomUUID();
         UUID authenticatedCustomerId = UUID.randomUUID();
         String bearer = "original.signed.customer.token";
 
@@ -46,7 +45,7 @@ class LifecycleControllerAuthenticationTest {
         var captor = org.mockito.ArgumentCaptor.forClass(LifecycleRequests.Create.class);
         verify(service).create(captor.capture());
         assertThat(captor.getValue().customerId()).isEqualTo(authenticatedCustomerId);
-        assertThat(captor.getValue().customerId()).isNotEqualTo(bodyCustomerId);
+        assertThat(captor.getValue().customerId()).isNotNull();
         assertThat(captor.getValue().productId()).isEqualTo(productId);
     }
 

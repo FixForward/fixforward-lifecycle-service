@@ -1,35 +1,37 @@
 # K6 secure integration contract
 
-This document records the contracts that must be satisfied before enabling customer-scoped Product, Quotation and AI integrations.
+This document records the contracts and current implementation boundary for customer-scoped Product, Quotation and AI integrations.
 
 ## 1. Customer authentication
 
 Identity customer JWTs contain:
-- `userId`: the customer UUID and the authoritative ownership principal
+- `userId`: the customer UUID and authoritative ownership principal
 - `roles`: role authorities such as `ROLE_CUSTOMER`
 - `iss`, `aud`, `iat`, and `exp`
 
-Lifecycle must authenticate the signature, issuer, audience and expiry, require `ROLE_CUSTOMER`, and derive the customer UUID exclusively from the verified `userId` claim. The request body must never select a customer identity.
+The Lifecycle implementation now authenticates the JWT signature through Identity's JWKS endpoint, validates issuer, audience and standard time claims, requires `ROLE_CUSTOMER`, and derives the customer UUID exclusively from the verified `userId` claim. The request body's `customerId` is optional and ignored.
 
-### Signing-algorithm compatibility blocker
+### Signing-algorithm alignment
 
-The Identity Service's normal JWT path issues RS256 tokens. Product Service currently configures a symmetric HS256 decoder using `JWT_SECRET`. These configurations are not interoperable. Lifecycle must not accept an unverified token, trust a caller-supplied customer UUID, or silently downgrade production verification to HS256.
+Identity's normal customer-token path issues RS256 JWTs. Product Service's main branch previously used a symmetric HS256 decoder. The K6 Product Service companion PR changes the default production decoder to RS256 through Identity JWKS and validates issuer/audience. Its HS256 compatibility decoder is disabled by default and is enabled only for the existing synthetic HS256 Postman tests in CI.
 
-Before enabling cross-service calls, the services must agree on one production trust model:
-1. RS256 with Identity's published JWKS endpoint and issuer/audience validation (preferred), with Product migrated to the same verifier; or
-2. HS256 only if Identity, Product and Lifecycle are explicitly configured with the same managed secret, rotation policy and issuer/audience validation.
+- Identity JWKS endpoint: `/oauth2/jwks`
+- Default expected issuer: `http://localhost:8080`
+- Default expected audience: `fixforward-api`
 
-Local development compatibility is not evidence of production OAuth2 readiness.
+The Product Service migration is proposed in [Product Service PR #4](https://github.com/FixForward/fixforward-product-service/pull/4). Do not enable the legacy HS256 option in production. Local CI compatibility is not evidence that a deployed environment has been configured correctly.
 
 ## 2. Product ownership
 
-Product Service exposes `GET /api/products/{productId}/passport`. It authenticates the customer JWT and resolves the customer from the `userId` claim before returning the passport. Lifecycle must call this endpoint with the original validated customer bearer token, not a service identity and not a customer ID supplied in the request.
+Product Service exposes `GET /api/products/{productId}/passport`. It authenticates the customer JWT and resolves the customer from the signed `userId` claim before returning the passport.
 
-A successful response is the ownership proof. A 401/403/404 or transport failure must fail closed; Lifecycle must not create an assessment using caller-supplied product data.
+Lifecycle now calls this endpoint with the original bearer token after Lifecycle's own JWT validation and before creating an assessment. A 401/403/404 or transport failure fails closed; Lifecycle does not create an assessment using caller-supplied product or customer identity.
+
+The Product HTTP client tests verify the original bearer token is forwarded and 403/503 responses fail closed. The controller test verifies the owner is derived from the JWT even when the request body omits `customerId`.
 
 ## 3. Financial calculation input contract
 
-The current Lifecycle create request contains only product ID, condition score and age. That is insufficient to calculate actual monetary outcomes.
+The current Lifecycle create request contains product ID, condition score and age. That is insufficient to calculate actual monetary outcomes.
 
 The financial calculation contract must receive sourced, currency-tagged values:
 - repair estimate (including currency and quote ID/source)
@@ -39,7 +41,7 @@ The financial calculation contract must receive sourced, currency-tagged values:
 - recycling/parts-recovery value and processing cost
 - applicable taxes/fees where the value is tax-inclusive or tax-exclusive
 
-All monetary calculations use `BigDecimal`, a single ISO-4217 currency per assessment, explicit rounding, and no fabricated fallback prices. Missing inputs make the relevant option unevaluable rather than assigning a zero or guessed market value. Scores and estimated monetary values must be separate fields.
+All monetary calculations use `BigDecimal`, a single ISO-4217 currency per assessment, explicit rounding, and no fabricated fallback prices. Missing inputs make the relevant option unevaluable rather than assigning a zero or guessed market price. Scores and estimated monetary values must be separate fields.
 
 ## 4. Quotation integration
 
@@ -55,15 +57,27 @@ Add a dedicated lifecycle explanation request/response contract that accepts onl
 
 ## 6. Required integration tests
 
-- Missing, malformed, expired, wrong-issuer and wrong-audience JWTs are rejected.
-- Non-customer roles are rejected.
+Completed in the current K6 PRs:
+- Lifecycle rejects unauthenticated assessment requests.
+- Lifecycle owner is derived from verified JWT claims; request-body customer identity is not required.
+- Product passport call forwards the original bearer token.
+- Product 403 and service-unavailable responses fail closed.
+- Product JWT decoder validates RS256 through a JWKS endpoint, rejects wrong audience, and rejects HS256 by default.
+- Product's explicit CI-only legacy HS256 option is covered by a test.
+- Product's existing Newman collection passes in CI.
+
+Still required in a deployed integration environment:
+- Real Identity-issued RS256 token accepted by Product and Lifecycle using the deployed JWKS URL.
 - Customer A cannot retrieve Customer B's product passport or assessment.
-- Product 401/403/404 and timeout fail closed.
-- Quotation results are filtered to the authenticated customer and repair request.
-- Mixed currencies and missing financial evidence are rejected or marked unevaluable.
-- AI failure does not alter deterministic calculations or ranking.
-- AI output cannot inject new options, prices, feasibility or scores.
+- Invalid, expired, wrong-issuer and wrong-audience tokens are rejected by the deployed services.
+- Product 401/403/404 and timeout fail closed in the running Lifecycle-to-Product flow.
+
+Quotation and AI integration tests remain pending with those integrations.
 
 ## Current implementation boundary
 
-The current K6 branch contains deterministic condition/age screening and persistence tests. It does not yet contain production customer authentication, authenticated Product integration, real monetary calculations, authenticated Quotation integration or lifecycle AI explanations. Those items must remain incomplete until the contracts above are implemented and verified.
+The current K6 branch now contains customer JWT authentication, customer-scoped assessment retrieval and the Product passport HTTP integration. Product's matching RS256 verifier is proposed separately in PR #4. Both repositories' automated CI suites have passed at the time this document was updated, including Product Newman tests.
+
+A deployed Identity → Product → Lifecycle end-to-end run has not yet been performed. Runtime JWKS URL, issuer, audience and service URL must be confirmed in the target environment.
+
+The Lifecycle engine still performs deterministic condition/age screening, not a financial decision. Real monetary calculations, authenticated Quotation integration and lifecycle AI explanations remain incomplete and must not be represented as complete.

@@ -1,6 +1,7 @@
 package com.fixforward.lifecycle.api;
 
 import com.fixforward.lifecycle.service.ProductPassportClient;
+import com.fixforward.lifecycle.service.LifecycleExplanationClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -35,6 +36,13 @@ public class ApiExceptionHandler {
         }
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("error", "Product Service is unavailable"));
+    }
+
+    @ExceptionHandler(ProductPassportClient.ProductPassportException.class)
+    ResponseEntity<Map<String, String>> lifecycleAiFailure(LifecycleExplanationClient.LifecycleExplanationException ex) {
+        HttpStatus status = ex.getStatus() == 503 ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
+        return ResponseEntity.status(status)
+                .body(Map.of("error", "AI explanation is currently unavailable"));
     }
 
     @ExceptionHandler(ResourceAccessException.class)

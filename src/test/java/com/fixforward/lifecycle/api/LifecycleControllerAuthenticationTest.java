@@ -27,7 +27,7 @@ class LifecycleControllerAuthenticationTest {
         String bearer = "original.signed.customer.token";
 
         LifecycleRequests.Create request = new LifecycleRequests.Create(
-                productId, bodyCustomerId, null, new BigDecimal("82"), new BigDecimal("3"));
+                productId, null, null, new BigDecimal("82"), new BigDecimal("3"));
 
         Instant now = Instant.now();
         Jwt jwt = Jwt.withTokenValue(bearer)

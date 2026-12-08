@@ -145,6 +145,8 @@ class LifecycleServiceTests {
     private LifecycleRequests.Inputs inputs(boolean criticalSafetyIssue) {
         return new LifecycleRequests.Inputs(
                 true, criticalSafetyIssue, true,
+                "qualified inspection provider", "inspection-1", Instant.now(),
+                "receiving charity", "donation-acceptance-1", Instant.now(),
                 money("2500"), money("10000"), money("3000"), money("200"),
                 money("1500"), money("1000"), money("4500"),
                 money("200"), money("100"), money("1200"), money("300"));

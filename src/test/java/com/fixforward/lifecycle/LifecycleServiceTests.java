@@ -84,7 +84,9 @@ class LifecycleServiceTests {
                 .isEqualTo(CalculationStatus.INSUFFICIENT_DATA);
         for (OptionType type : new OptionType[]{OptionType.SELL, OptionType.EXCHANGE, OptionType.RESALE}) {
             assertThat(option(response, type).calculationStatus())
-                    .isEqualTo(CalculationStatus.BLOCKED_FOR_SAFETY);
+                    .isEqualTo(CalculationStatus.INSUFFICIENT_DATA);
+            assertThat(option(response, type).explanation())
+                    .contains("inspection safety clearance");
         }
     }
 

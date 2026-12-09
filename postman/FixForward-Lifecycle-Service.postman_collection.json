@@ -1,0 +1,158 @@
+{
+  "info": {
+    "_postman_id": "d8035d0b-a8c0-48d3-83a8-39a4d588e232",
+    "name": "FixForward Lifecycle Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8087"
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    },
+    {
+      "key": "repairRequestId",
+      "value": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    },
+    {
+      "key": "assessmentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/actuator/health/readiness"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('service is ready', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql('UP');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create lifecycle assessment",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{customerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"repairRequestId\": \"{{repairRequestId}}\",\n  \"conditionScore\": 80,\n  \"ageYears\": 2,\n  \"currency\": \"EUR\",\n  \"replacementCost\": 500.00,\n  \"sellValue\": 150.00,\n  \"exchangeCredit\": 50.00,\n  \"refurbishmentCost\": 100.00,\n  \"refurbishedResaleValue\": 220.00,\n  \"recyclingValue\": 20.00,\n  \"partsRecoveryValue\": 40.00\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/lifecycle-assessments"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('assessment is created', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.options).to.have.length(8);",
+              "  pm.expect(body.explanation.summary).to.be.a('string').and.not.empty;",
+              "  pm.environment.set('assessmentId', body.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get created assessment",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{customerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/lifecycle-assessments/{{assessmentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('assessment is retrievable by its owner', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().id).to.eql(pm.environment.get('assessmentId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List customer assessments",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{customerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/lifecycle-assessments"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('customer assessment list is returned', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json()).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

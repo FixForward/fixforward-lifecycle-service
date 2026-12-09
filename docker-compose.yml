@@ -1,11 +1,57 @@
 services:
   lifecycle-postgres:
     image: postgres:16-alpine
-    environment: {POSTGRES_DB: lifecycle_db, POSTGRES_USER: lifecycle_user, POSTGRES_PASSWORD: lifecycle_password}
-    ports: ["55437:5432"]
-    healthcheck: {test: ["CMD-SHELL", "pg_isready -U lifecycle_user -d lifecycle_db"], interval: 5s, timeout: 5s, retries: 10}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lifecycle_db}
+      POSTGRES_USER: ${POSTGRES_USER:-lifecycle_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "${POSTGRES_PORT:-55437}:5432"
+    volumes:
+      - lifecycle_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lifecycle_user} -d ${POSTGRES_DB:-lifecycle_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   lifecycle-service:
-    build: .
-    depends_on: {lifecycle-postgres: {condition: service_healthy}}
-    environment: {SERVER_PORT: 8087, DB_URL: jdbc:postgresql://lifecycle-postgres:5432/lifecycle_db, DB_USERNAME: lifecycle_user, DB_PASSWORD: lifecycle_password, DB_DRIVER: org.postgresql.Driver}
-    ports: ["8087:8087"]
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      lifecycle-postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8087
+      DB_URL: jdbc:postgresql://lifecycle-postgres:5432/${POSTGRES_DB:-lifecycle_db}
+      DB_USERNAME: ${POSTGRES_USER:-lifecycle_user}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      PRODUCT_SERVICE_BASE_URL: ${PRODUCT_SERVICE_BASE_URL:-http://host.docker.internal:8082}
+      QUOTATION_SERVICE_BASE_URL: ${QUOTATION_SERVICE_BASE_URL:-http://host.docker.internal:8085}
+      AI_SERVICE_BASE_URL: ${AI_SERVICE_BASE_URL:-http://host.docker.internal:8084}
+      IDENTITY_JWKS_URI: ${IDENTITY_JWKS_URI:-http://host.docker.internal:8080/oauth2/jwks}
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8080}
+      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://host.docker.internal:8080/oauth2/token}
+      CUSTOMER_JWT_AUDIENCE: ${CUSTOMER_JWT_AUDIENCE:-fixforward-api}
+      LIFECYCLE_OAUTH2_CLIENT_ID: ${LIFECYCLE_OAUTH2_CLIENT_ID:?Set LIFECYCLE_OAUTH2_CLIENT_ID}
+      LIFECYCLE_OAUTH2_CLIENT_SECRET: ${LIFECYCLE_OAUTH2_CLIENT_SECRET:?Set LIFECYCLE_OAUTH2_CLIENT_SECRET}
+      LIFECYCLE_MINIMUM_REPAIR_CONDITION: ${LIFECYCLE_MINIMUM_REPAIR_CONDITION:-35}
+      LIFECYCLE_MAXIMUM_REPAIR_RATIO: ${LIFECYCLE_MAXIMUM_REPAIR_RATIO:-0.70}
+      LIFECYCLE_MINIMUM_SELL_CONDITION: ${LIFECYCLE_MINIMUM_SELL_CONDITION:-45}
+      LIFECYCLE_MINIMUM_EXCHANGE_CONDITION: ${LIFECYCLE_MINIMUM_EXCHANGE_CONDITION:-40}
+      LIFECYCLE_MINIMUM_REFURBISH_CONDITION: ${LIFECYCLE_MINIMUM_REFURBISH_CONDITION:-25}
+      LIFECYCLE_MINIMUM_RESALE_CONDITION: ${LIFECYCLE_MINIMUM_RESALE_CONDITION:-50}
+      LIFECYCLE_MAXIMUM_PARTS_RECOVERY_CONDITION: ${LIFECYCLE_MAXIMUM_PARTS_RECOVERY_CONDITION:-50}
+    ports:
+      - "${LIFECYCLE_SERVICE_PORT:-8087}:8087"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8087/actuator/health/readiness"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+volumes:
+  lifecycle_postgres_data:

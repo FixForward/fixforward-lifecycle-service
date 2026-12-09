@@ -1,2 +1,119 @@
-package com.fixforward.lifecycle.service; import com.fixforward.lifecycle.api.*; import com.fixforward.lifecycle.domain.*; import com.fixforward.lifecycle.repo.*; import org.springframework.stereotype.*; import org.springframework.transaction.annotation.*; import java.math.*; import java.util.*;
-@Service public class LifecycleService{private final LifecycleAssessmentRepository repo; public LifecycleService(LifecycleAssessmentRepository r){repo=r;} @Transactional public LifecycleResponses create(LifecycleRequests.Create r){var a=new LifecycleAssessment(r.productId(),r.customerId(),r.repairRequestId(),r.conditionScore(),r.ageYears()); var condition=r.conditionScore().doubleValue(); var age=r.ageYears().doubleValue(); add(a,OptionType.REPAIR,condition>=35,condition+20,"Repair is feasible when condition is at least 35."); add(a,OptionType.REPLACE,age>=5,age*10,"Replacement becomes more attractive as age increases."); add(a,OptionType.SELL,condition>=45,condition+10,"Selling is feasible for a usable product."); add(a,OptionType.EXCHANGE,condition>=40,condition+5,"Exchange is feasible for a working product."); add(a,OptionType.REFURBISH,condition>=25,condition+15,"Refurbishment improves a recoverable product."); add(a,OptionType.RESALE,condition>=50,condition+12,"Resale needs a usable condition."); add(a,OptionType.RECYCLE,true,100-condition,"Recycling is always available as a final option."); add(a,OptionType.PARTS_RECOVERY,condition<50,50+age,"Parts recovery is useful when full repair is not preferred."); return LifecycleResponses.of(repo.save(a));} private void add(LifecycleAssessment a,OptionType t,boolean f,double s,String e){a.add(new LifecycleOption(t,f,BigDecimal.valueOf(s).setScale(2,RoundingMode.HALF_UP),BigDecimal.valueOf(Math.max(0,s*10)).setScale(2,RoundingMode.HALF_UP),e));} @Transactional(readOnly=true) public LifecycleResponses get(UUID id){return LifecycleResponses.of(repo.findById(id).orElseThrow(()->new NoSuchElementException("Assessment not found")));}}
+package com.fixforward.lifecycle.service;
+
+import com.fixforward.lifecycle.api.LifecycleRequests;
+import com.fixforward.lifecycle.api.LifecycleResponses;
+import com.fixforward.lifecycle.client.LifecycleExplanationClient;
+import com.fixforward.lifecycle.client.LifecycleExplanationRequest;
+import com.fixforward.lifecycle.client.LifecycleExplanationResponse;
+import com.fixforward.lifecycle.client.ProductOwnershipClient;
+import com.fixforward.lifecycle.client.QuotationClient;
+import com.fixforward.lifecycle.client.QuotationSnapshot;
+import com.fixforward.lifecycle.domain.LifecycleAssessment;
+import com.fixforward.lifecycle.repo.LifecycleAssessmentRepository;
+import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class LifecycleService {
+
+    private final LifecycleAssessmentRepository repository;
+    private final ProductOwnershipClient productClient;
+    private final QuotationClient quotationClient;
+    private final LifecycleExplanationClient explanationClient;
+    private final LifecycleDecisionEngine decisionEngine;
+
+    public LifecycleService(
+            LifecycleAssessmentRepository repository,
+            ProductOwnershipClient productClient,
+            QuotationClient quotationClient,
+            LifecycleExplanationClient explanationClient,
+            LifecycleDecisionEngine decisionEngine) {
+        this.repository = repository;
+        this.productClient = productClient;
+        this.quotationClient = quotationClient;
+        this.explanationClient = explanationClient;
+        this.decisionEngine = decisionEngine;
+    }
+
+    public LifecycleResponses create(
+            LifecycleRequests.Create request,
+            UUID customerId,
+            String authorizationHeader) {
+        if (request.repairRequestId() != null && request.repairCost() != null) {
+            throw new IllegalArgumentException(
+                    "Do not provide repairCost with repairRequestId; repair cost is sourced from submitted quotations.");
+        }
+        if ((request.refurbishmentCost() == null) != (request.refurbishedResaleValue() == null)
+                && request.refurbishedResaleValue() != null) {
+            throw new IllegalArgumentException(
+                    "refurbishmentCost is required when refurbishedResaleValue is supplied.");
+        }
+
+        productClient.verifyOwnedProduct(request.productId(), authorizationHeader);
+        BigDecimal repairCost = request.repairCost();
+        if (request.repairRequestId() != null) {
+            repairCost = quotationClient.findForRepairRequest(
+                            request.repairRequestId(), authorizationHeader).stream()
+                    .filter(quotation -> "SUBMITTED".equals(quotation.status()))
+                    .filter(quotation -> request.currency().equals(quotation.currency()))
+                    .map(QuotationSnapshot::total)
+                    .filter(value -> value != null && value.signum() >= 0)
+                    .min(Comparator.naturalOrder())
+                    .orElse(null);
+        }
+
+        LifecycleAssessment assessment = new LifecycleAssessment(
+                request.productId(),
+                customerId,
+                request.repairRequestId(),
+                request.conditionScore(),
+                request.ageYears(),
+                request.currency(),
+                repairCost,
+                request.replacementCost(),
+                request.sellValue(),
+                request.exchangeCredit(),
+                request.refurbishmentCost(),
+                request.refurbishedResaleValue(),
+                request.recyclingValue(),
+                request.partsRecoveryValue());
+        decisionEngine.evaluate(request, repairCost).forEach(assessment::addOption);
+
+        LifecycleExplanationRequest explanationRequest = new LifecycleExplanationRequest(
+                assessment.getId(),
+                assessment.getProductId(),
+                assessment.getConditionScore(),
+                assessment.getAgeYears(),
+                assessment.getCurrency(),
+                assessment.getOptions().stream()
+                        .map(option -> new LifecycleExplanationRequest.Option(
+                                option.getType(),
+                                option.getRank(),
+                                option.isFeasible(),
+                                option.getNetValue(),
+                                option.getExplanation()))
+                        .toList());
+        LifecycleExplanationResponse explanation = explanationClient.explain(explanationRequest);
+        assessment.setExplanation(
+                explanation.summary(), explanation.recommendation(), explanation.disclaimer());
+        return LifecycleResponses.of(repository.save(assessment));
+    }
+
+    public LifecycleResponses get(UUID id, UUID customerId) {
+        return repository.findByIdAndCustomerId(id, customerId)
+                .map(LifecycleResponses::of)
+                .orElseThrow(() -> new NoSuchElementException("Lifecycle assessment not found."));
+    }
+
+    public List<LifecycleResponses> list(UUID customerId) {
+        return repository.findByCustomerIdOrderByCreatedAtDesc(customerId).stream()
+                .map(LifecycleResponses::of)
+                .toList();
+    }
+}

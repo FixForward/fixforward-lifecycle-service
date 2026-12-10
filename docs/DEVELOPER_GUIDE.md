@@ -1,33 +1,53 @@
-# FixForward Lifecycle Service Developer Guide
+# K6 Lifecycle Decision Service
 
-## Purpose
+## Scope and decision semantics
 
-This service evaluates deterministic product lifecycle options. It creates an assessment, calculates feasibility and scores, ranks options, and returns explanations. Product Service, Quotation Service and AI explanation calls remain integration boundaries until their contracts are available.
+The service creates a persisted assessment and returns a deterministic ranking of lifecycle options. The current screening model considers product age and condition. It supports repair, continue using, replace, sell, exchange/trade-in, refurbish, resale, donate, recycle and parts recovery.
 
-## Build and test
+**Important limitation:** condition/age screening scores are not currency values, market valuations, repair estimates or safety certifications. The service does not invent resale prices or exchange offers. A financial recommendation requires actual repair estimates, replacement prices, historical repair/maintenance costs, remaining useful life and sourced resale/trade-in/refurbishment/recycling values. Safety and donation eligibility require inspection.
 
-Run `cd C:\Users\tammu\.codex\.chatgpt-projects\g-p-6af9d1d7b5388191a4912c6c7320959c\fixforward-lifecycle-service`, then `java -version`, `mvn -version`, `mvn -B clean verify` and `git diff --check`. The build uses Java 21 and runs `LifecycleOptionTests`.
+## API
 
-## Docker
+- `POST /api/v1/lifecycle-assessments` — create an assessment.
+- `GET /api/v1/lifecycle-assessments/{id}` — retrieve an assessment.
+- `GET /actuator/health` — health.
 
-Run `mvn -B clean package -DskipTests`, `docker compose up --build --detach`, `docker compose ps` and `Invoke-RestMethod http://localhost:8087/actuator/health`. The API listens on host port 8087. PostgreSQL listens on host port 55437. Flyway creates lifecycle_assessments and lifecycle_options.
+Create request:
 
-## API workflow
+```json
+{
+  "productId": "11111111-1111-4111-8111-111111111111",
+  "customerId": "22222222-2222-4222-8222-222222222222",
+  "repairRequestId": null,
+  "conditionScore": 72,
+  "ageYears": 4
+}
+```
 
-Create with `POST /api/v1/lifecycle-assessments` using productId, customerId, optional repairRequestId, conditionScore from 0 to 100 and ageYears greater than or equal to 0. Read with `GET /api/v1/lifecycle-assessments/{id}`. The response contains ranked repair, replacement, sell, exchange, refurbish, resale, recycle and parts recovery options.
+Condition is 0–100; age is non-negative. The response returns feasible/infeasible options sorted by screening score, highest first. Scores are heuristic comparison scores and must not be displayed as monetary amounts.
 
-## Postman clicks
+## Current integrations and explicit blockers
 
-Open Postman, click Collections, import the Lifecycle collection, choose the local environment with `baseUrl=http://localhost:8087`, click Runner, select all requests and click Start run. Run health, create assessment and retrieve assessment in that order. Reuse the id returned by create.
+### Product Service
 
-## Rules
+The Product Service README documents authenticated `GET /api/products/{productId}` and `GET /api/products/{productId}/passport`, with ownership enforced using the JWT `userId` claim. However, it does not publish a machine-readable response schema or a service-to-service OAuth2 contract for Lifecycle Service. The current K6 API accepts product/customer IDs and condition/age directly; it does not claim to verify ownership or retrieve authoritative product facts. Product integration remains blocked pending a jointly approved internal API/authentication contract.
 
-Repair is feasible at condition 35 or higher. Replacement becomes more attractive as age increases. Sell, exchange, refurbish, resale and parts recovery use condition thresholds. Recycling is always feasible. Scores and estimated values are deterministic, then returned highest score first.
+### Quotation Service
 
-## CI and pull request
+Quotation Service documents `GET /api/v1/quotations?repairRequestId={id}` and `GET /api/v1/quotations/{id}`, but the current K6 request does not have an agreed repair-estimate selection rule, currency policy, or ownership/authentication propagation contract. A quotation must not be selected or treated as a repair estimate without those decisions. Integration remains pending.
 
-GitHub Actions runs `mvn -B verify` on pushes and pull requests. Use `git checkout -b feature/k6-lifecycle-service`, `git add .`, `git commit -m "Implement K6 lifecycle service"`, `git push -u origin feature/k6-lifecycle-service` and `gh pr create --base main --title "Implement K6 Lifecycle Service"`.
+### AI Service
 
-## Troubleshooting
+AI Service currently documents quotation analysis and document extraction, but no lifecycle-explanation endpoint. Its internal APIs currently use a development-only shared token, not production OAuth2. Lifecycle AI explanation integration is pending an agreed endpoint, request/response schema, authentication and source/estimate labelling. The deterministic engine remains authoritative; AI must explain, not calculate or change rankings.
 
-Use `docker compose logs -f lifecycle-service`, `docker compose logs -f lifecycle-postgres`, `docker compose down` and `netstat -ano | findstr :8087`. A 400 means validation failed. A 404 means an assessment id is unknown. Add a new Flyway migration instead of editing an applied migration.
+## Verification status
+
+The automated CI workflow runs Java 21 Maven verification, validates Compose configuration and builds the Docker image. CI does not perform a live cross-service integration or a live model call. Local Docker/Postman execution must be recorded separately from CI results.
+
+## Local run
+
+```bash
+mvn -B clean verify
+docker compose up --build --detach
+curl http://localhost:8087/actuator/health
+```

@@ -1,2 +1,81 @@
-package com.fixforward.lifecycle.service; import com.fixforward.lifecycle.api.*; import com.fixforward.lifecycle.domain.*; import com.fixforward.lifecycle.repo.*; import org.springframework.stereotype.*; import org.springframework.transaction.annotation.*; import java.math.*; import java.util.*;
-@Service public class LifecycleService{private final LifecycleAssessmentRepository repo; public LifecycleService(LifecycleAssessmentRepository r){repo=r;} @Transactional public LifecycleResponses create(LifecycleRequests.Create r){var a=new LifecycleAssessment(r.productId(),r.customerId(),r.repairRequestId(),r.conditionScore(),r.ageYears()); var condition=r.conditionScore().doubleValue(); var age=r.ageYears().doubleValue(); add(a,OptionType.REPAIR,condition>=35,condition+20,"Repair is feasible when condition is at least 35."); add(a,OptionType.REPLACE,age>=5,age*10,"Replacement becomes more attractive as age increases."); add(a,OptionType.SELL,condition>=45,condition+10,"Selling is feasible for a usable product."); add(a,OptionType.EXCHANGE,condition>=40,condition+5,"Exchange is feasible for a working product."); add(a,OptionType.REFURBISH,condition>=25,condition+15,"Refurbishment improves a recoverable product."); add(a,OptionType.RESALE,condition>=50,condition+12,"Resale needs a usable condition."); add(a,OptionType.RECYCLE,true,100-condition,"Recycling is always available as a final option."); add(a,OptionType.PARTS_RECOVERY,condition<50,50+age,"Parts recovery is useful when full repair is not preferred."); return LifecycleResponses.of(repo.save(a));} private void add(LifecycleAssessment a,OptionType t,boolean f,double s,String e){a.add(new LifecycleOption(t,f,BigDecimal.valueOf(s).setScale(2,RoundingMode.HALF_UP),BigDecimal.valueOf(Math.max(0,s*10)).setScale(2,RoundingMode.HALF_UP),e));} @Transactional(readOnly=true) public LifecycleResponses get(UUID id){return LifecycleResponses.of(repo.findById(id).orElseThrow(()->new NoSuchElementException("Assessment not found")));}}
+package com.fixforward.lifecycle.service;
+
+import com.fixforward.lifecycle.api.LifecycleRequests;
+import com.fixforward.lifecycle.api.LifecycleResponses;
+import com.fixforward.lifecycle.domain.LifecycleAssessment;
+import com.fixforward.lifecycle.domain.LifecycleOption;
+import com.fixforward.lifecycle.repo.LifecycleAssessmentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+@Service
+public class LifecycleService {
+    private final LifecycleAssessmentRepository repository;
+    private final LifecycleCalculationEngine calculationEngine;
+
+    public LifecycleService(LifecycleAssessmentRepository repository) {
+        this(repository, new LifecycleCalculationEngine());
+    }
+
+    @Autowired
+    public LifecycleService(LifecycleAssessmentRepository repository,
+                            LifecycleCalculationEngine calculationEngine) {
+        this.repository = repository;
+        this.calculationEngine = calculationEngine;
+    }
+
+    @Transactional
+    public LifecycleResponses create(LifecycleRequests.Create request) {
+        String currency = request.inputs() == null ? null
+                : request.inputs().replacementPrice() != null
+                    ? request.inputs().replacementPrice().currency()
+                    : firstCurrency(request.inputs());
+
+        String evidenceSnapshot = request.inputs() == null
+                ? "No sourced financial or inspection evidence supplied."
+                : request.inputs().toString();
+
+        LifecycleAssessment assessment = new LifecycleAssessment(
+                request.productId(), request.customerId(), request.repairRequestId(),
+                request.conditionScore(), request.ageYears(), currency, evidenceSnapshot);
+
+        calculationEngine.calculate(request).forEach(result ->
+                assessment.add(new LifecycleOption(
+                        result.type(),
+                        result.feasible(),
+                        result.score(),
+                        result.netValue(),
+                        result.explanation(),
+                        result.status(),
+                        result.rank())));
+
+        return LifecycleResponses.of(repository.save(assessment));
+    }
+
+    private String firstCurrency(LifecycleRequests.Inputs inputs) {
+        return java.util.stream.Stream.of(
+                inputs.repairEstimate(), inputs.sellOffer(), inputs.sellFees(),
+                inputs.tradeInCredit(), inputs.refurbishmentCost(), inputs.expectedResaleValue(),
+                inputs.recyclingProceeds(), inputs.recyclingCost(), inputs.partsRecoveryValue(),
+                inputs.partsRecoveryCost())
+                .filter(java.util.Objects::nonNull)
+                .map(LifecycleRequests.MoneyEvidence::currency)
+                .findFirst().orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public LifecycleResponses get(UUID id) {
+        return LifecycleResponses.of(repository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Assessment not found")));
+    }
+
+    @Transactional(readOnly = true)
+    public LifecycleResponses getForCustomer(UUID id, UUID customerId) {
+        return LifecycleResponses.of(repository.findByIdAndCustomerId(id, customerId)
+                .orElseThrow(() -> new NoSuchElementException("Assessment not found")));
+    }
+}

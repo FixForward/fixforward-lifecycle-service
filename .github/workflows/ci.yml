@@ -6,5 +6,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '21', cache: maven}
-      - run: mvn -B verify
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify Maven build and unit/integration tests
+        run: mvn -B clean verify
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build lifecycle service image
+        run: docker build --tag fixforward-lifecycle-service:ci .
+      - name: Start PostgreSQL and lifecycle service
+        run: docker compose up --build --detach
+      - name: Wait for lifecycle API health
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://localhost:8087/actuator/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Verify lifecycle endpoints reject unauthenticated requests
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8087/api/v1/lifecycle-assessments)
+          test "$status" = "401"
+      - name: Stop containers
+        if: always()
+        run: docker compose down --volumes

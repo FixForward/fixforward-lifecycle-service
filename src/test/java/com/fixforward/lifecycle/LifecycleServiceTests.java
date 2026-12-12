@@ -7,6 +7,7 @@ import com.fixforward.lifecycle.domain.LifecycleAssessment;
 import com.fixforward.lifecycle.domain.OptionType;
 import com.fixforward.lifecycle.repo.LifecycleAssessmentRepository;
 import com.fixforward.lifecycle.service.LifecycleService;
+import com.fixforward.lifecycle.service.QuotationClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

@@ -63,6 +63,33 @@ class LifecycleServiceTests {
     }
 
     @Test
+    void usesAcceptedQuotationAsRepairCostEvidenceForLinkedRepairRequest() {
+        UUID repairRequestId = UUID.randomUUID();
+        UUID quotationId = UUID.randomUUID();
+        QuotationClient quotationClient = mock(QuotationClient.class);
+        when(quotationClient.findAcceptedRepairEstimate(repairRequestId, "customer-token"))
+                .thenReturn(java.util.Optional.of(new QuotationClient.LifecycleRepairEstimate(
+                        quotationId, new BigDecimal("2000.00"), "INR",
+                        Instant.parse("2026-12-12T08:00:00Z"))));
+        LifecycleService integratedService = new LifecycleService(
+                repository, new com.fixforward.lifecycle.service.LifecycleCalculationEngine(), quotationClient);
+        LifecycleRequests.Inputs inputs = new LifecycleRequests.Inputs(
+                false, false, false, null, null, null,
+                null, null, null, null, money("10000"),
+                null, null, null, null, null, null, null, null, null);
+
+        LifecycleRequests.Create request = new LifecycleRequests.Create(
+                UUID.randomUUID(), UUID.randomUUID(), repairRequestId,
+                new BigDecimal("70"), new BigDecimal("3"), inputs);
+
+        LifecycleResponses response = integratedService.create(request, "customer-token");
+
+        assertThat(option(response, OptionType.REPAIR).estimatedValue())
+                .isEqualByComparingTo("8000.00");
+        verify(quotationClient).findAcceptedRepairEstimate(repairRequestId, "customer-token");
+    }
+
+    @Test
     void doesNotInventFinancialValuesWhenEvidenceIsMissing() {
         LifecycleResponses response = service.create(request("34.99", "1", null));
 

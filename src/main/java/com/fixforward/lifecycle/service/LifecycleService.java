@@ -101,7 +101,7 @@ public class LifecycleService {
         LifecycleRequests.Inputs enriched = current == null
                 ? new LifecycleRequests.Inputs(null, null, null, null, null, null,
                         null, null, null, repairEstimate, null, null, null, null,
-                        null, null, null, null, null, null, null)
+                        null, null, null, null, null, null)
                 : new LifecycleRequests.Inputs(
                         current.safeToContinue(), current.criticalSafetyIssue(), current.donationAccepted(),
                         current.inspectionSource(), current.inspectionReference(), current.inspectionObservedAt(),

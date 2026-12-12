@@ -69,6 +69,42 @@ class QuotationClientTest {
     }
 
     @Test
+    void rejectsMultipleAcceptedQuotationsAsAmbiguous() {
+        UUID repairRequestId = UUID.randomUUID();
+        server.expect(requestTo("http://quotation.test/api/v1/quotations?repairRequestId=" + repairRequestId))
+                .andRespond(withSuccess("""
+                        [
+                          {"id":"%s","status":"ACCEPTED","currency":"INR","total":2000.00,
+                           "createdAt":"2026-12-12T08:00:00Z"},
+                          {"id":"%s","status":"ACCEPTED","currency":"INR","total":2500.00,
+                           "createdAt":"2026-12-12T08:01:00Z"}
+                        ]
+                        """.formatted(UUID.randomUUID(), UUID.randomUUID()),
+                        org.springframework.http.MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.findAcceptedRepairEstimate(repairRequestId, "token"))
+                .isInstanceOf(QuotationClient.QuotationServiceException.class)
+                .hasMessageContaining("More than one accepted quotation");
+        server.verify();
+    }
+
+    @Test
+    void failsClosedWhenAcceptedQuotationHasNoAmountOrCurrency() {
+        UUID repairRequestId = UUID.randomUUID();
+        server.expect(requestTo("http://quotation.test/api/v1/quotations?repairRequestId=" + repairRequestId))
+                .andRespond(withSuccess("""
+                        [{"id":"%s","status":"ACCEPTED","currency":null,"total":null,
+                          "createdAt":"2026-12-12T08:00:00Z"}]
+                        """.formatted(UUID.randomUUID()),
+                        org.springframework.http.MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.findAcceptedRepairEstimate(repairRequestId, "token"))
+                .isInstanceOf(QuotationClient.QuotationServiceException.class)
+                .hasMessageContaining("missing required repair-cost evidence");
+        server.verify();
+    }
+
+    @Test
     void failsClosedWhenQuotationServiceRejectsLookup() {
         UUID repairRequestId = UUID.randomUUID();
         server.expect(requestTo("http://quotation.test/api/v1/quotations?repairRequestId=" + repairRequestId))

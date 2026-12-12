@@ -41,7 +41,7 @@ public class LifecycleController {
         LifecycleRequests.Create trustedRequest = new LifecycleRequests.Create(
                 request.productId(), authenticatedCustomerId, request.repairRequestId(),
                 request.conditionScore(), request.ageYears(), request.inputs());
-        return ResponseEntity.status(201).body(service.create(trustedRequest));
+        return ResponseEntity.status(201).body(service.create(trustedRequest, jwt.getTokenValue()));
     }
 
     @GetMapping("/{id}")

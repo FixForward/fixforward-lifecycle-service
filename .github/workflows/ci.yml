@@ -18,6 +18,11 @@ jobs:
         run: docker build --tag fixforward-lifecycle-service:ci .
       - name: Start PostgreSQL and lifecycle service
         run: docker compose up --build --detach
+      - name: Verify non-root container runtime
+        run: |
+          uid="$(docker compose exec -T lifecycle-service id -u)"
+          test "$uid" != "0"
+          docker compose exec -T lifecycle-service test -s /app/app.jar
       - name: Wait for lifecycle API health
         shell: bash
         run: |

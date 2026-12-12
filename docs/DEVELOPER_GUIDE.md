@@ -34,7 +34,11 @@ The Product Service README documents authenticated `GET /api/products/{productId
 
 ### Quotation Service
 
-Quotation Service documents `GET /api/v1/quotations?repairRequestId={id}` and `GET /api/v1/quotations/{id}`, but the current K6 request does not have an agreed repair-estimate selection rule, currency policy, or ownership/authentication propagation contract. A quotation must not be selected or treated as a repair estimate without those decisions. Integration remains pending.
+The approved K6 integration uses the authenticated customer's existing bearer token to call `GET /api/v1/quotations?repairRequestId={id}`. The Quotation Service enforces customer ownership for this lookup.
+
+Only a single quotation with status `ACCEPTED` is used as repair-cost evidence. Its total and currency are preserved as sourced evidence; the lifecycle calculation rejects mixed currencies rather than comparing unlike amounts. Submitted or otherwise non-accepted quotations are ignored. If multiple accepted quotations exist, or the accepted quotation lacks its ID, amount, currency or timestamp, the lookup fails closed and the assessment is not calculated with ambiguous/incomplete repair-cost evidence. Quotation Service authorization and availability failures also fail closed.
+
+The deterministic lifecycle engine remains authoritative. The quotation total is an input to the repair option calculation; it does not itself set the recommendation or ranking.
 
 ### AI Service
 

@@ -49,7 +49,7 @@ class LifecycleControllerAuthenticationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(201);
         verify(productClient).verifyOwnership(productId, bearer);
         var captor = org.mockito.ArgumentCaptor.forClass(LifecycleRequests.Create.class);
-        verify(service).create(captor.capture());
+        verify(service).create(captor.capture(), org.mockito.ArgumentMatchers.eq(bearer));
         assertThat(captor.getValue().customerId()).isEqualTo(authenticatedCustomerId);
         assertThat(captor.getValue().customerId()).isNotNull();
         assertThat(captor.getValue().productId()).isEqualTo(productId);

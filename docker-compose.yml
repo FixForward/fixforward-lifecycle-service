@@ -1,11 +1,32 @@
 services:
   lifecycle-postgres:
     image: postgres:16-alpine
-    environment: {POSTGRES_DB: lifecycle_db, POSTGRES_USER: lifecycle_user, POSTGRES_PASSWORD: lifecycle_password}
-    ports: ["55437:5432"]
-    healthcheck: {test: ["CMD-SHELL", "pg_isready -U lifecycle_user -d lifecycle_db"], interval: 5s, timeout: 5s, retries: 10}
+    environment:
+      POSTGRES_DB: lifecycle_db
+      POSTGRES_USER: lifecycle_user
+      POSTGRES_PASSWORD: lifecycle_password
+    ports:
+      - "55437:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifecycle_user -d lifecycle_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
   lifecycle-service:
     build: .
-    depends_on: {lifecycle-postgres: {condition: service_healthy}}
-    environment: {SERVER_PORT: 8087, DB_URL: jdbc:postgresql://lifecycle-postgres:5432/lifecycle_db, DB_USERNAME: lifecycle_user, DB_PASSWORD: lifecycle_password, DB_DRIVER: org.postgresql.Driver}
-    ports: ["8087:8087"]
+    depends_on:
+      lifecycle-postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8087
+      DB_URL: jdbc:postgresql://lifecycle-postgres:5432/lifecycle_db
+      DB_USERNAME: lifecycle_user
+      DB_PASSWORD: lifecycle_password
+      DB_DRIVER: org.postgresql.Driver
+      PRODUCT_SERVICE_URL: ${PRODUCT_SERVICE_URL:-http://host.docker.internal:8082}
+      QUOTATION_SERVICE_URL: ${QUOTATION_SERVICE_URL:-http://host.docker.internal:8085}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://host.docker.internal:8084}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8087:8087"
